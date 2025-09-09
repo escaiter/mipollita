@@ -1,0 +1,93 @@
+import * as sgMail from '@sendgrid/mail';
+import type { ContactRequest } from '@shared/schema';
+
+// Initialize SendGrid
+if (process.env.SENDGRID_API_KEY) {
+  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+} else {
+  console.warn("⚠️ SENDGRID_API_KEY not found - email functionality will be disabled");
+}
+
+interface EmailConfig {
+  to: string; // Institution email
+  from: string; // Verified sender email
+}
+
+export async function sendContactEmail(contactData: ContactRequest, config: EmailConfig): Promise<boolean> {
+  if (!process.env.SENDGRID_API_KEY) {
+    console.error("❌ SendGrid not configured - cannot send email");
+    return false;
+  }
+
+  try {
+    const msg = {
+      to: config.to,
+      from: config.from,
+      subject: `Consulta del Chatbot: ${contactData.subject}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+            .header { background: #2575fc; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+            .content { padding: 20px; background: #f9f9f9; }
+            .footer { background: #e9e9e9; padding: 15px; border-radius: 0 0 8px 8px; font-size: 12px; color: #666; }
+            .highlight { background: #fff; padding: 15px; border-left: 4px solid #2575fc; margin: 10px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h2>🤖 Nueva Consulta del Chatbot</h2>
+          </div>
+          
+          <div class="content">
+            <p><strong>Un usuario necesita ayuda con una consulta que el chatbot no pudo resolver.</strong></p>
+            
+            <div class="highlight">
+              <h3>📋 Datos del Usuario:</h3>
+              <p><strong>Nombre:</strong> ${contactData.name}</p>
+              <p><strong>Email:</strong> ${contactData.email}</p>
+              <p><strong>Asunto:</strong> ${contactData.subject}</p>
+            </div>
+
+            ${contactData.originalQuestion ? `
+            <div class="highlight">
+              <h3>❓ Pregunta Original:</h3>
+              <p><em>"${contactData.originalQuestion}"</em></p>
+            </div>
+            ` : ''}
+
+            <div class="highlight">
+              <h3>💬 Mensaje del Usuario:</h3>
+              <p>${contactData.message.replace(/\n/g, '<br>')}</p>
+            </div>
+
+            <p><strong>📧 Puedes responder directamente a este correo para contactar al usuario.</strong></p>
+          </div>
+
+          <div class="footer">
+            <p>Este correo fue enviado automáticamente por el sistema de chatbot cuando no se pudo proporcionar una respuesta adecuada al usuario.</p>
+            <p>Hora: ${new Date().toLocaleString('es-ES')}</p>
+          </div>
+        </body>
+        </html>
+      `,
+      replyTo: contactData.email, // Allow institution to reply directly to user
+    };
+
+    await sgMail.send(msg);
+    console.log("✅ Contact email sent successfully to institution");
+    return true;
+
+  } catch (error) {
+    console.error("❌ Error sending contact email:", error);
+    return false;
+  }
+}
+
+// Configuration for the institution - you can modify these
+export const emailConfig: EmailConfig = {
+  to: "info@institucion.edu", // Change this to the institution's email
+  from: "noreply@yourdomain.com", // Change this to a verified sender email in SendGrid
+};
