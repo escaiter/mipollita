@@ -1,0 +1,16 @@
+{
+  "name": "dialogoflow_server",
+  "version": "1.0.0",
+  "description": "Servidor para conectar a Dialogflow.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.17.1",
+    "@google-cloud/dialogflow": "^3.5.0",
+    "uuid": "^8.3.2"
+  },
+  "author": "",
+  "license": "ISC"
+}
