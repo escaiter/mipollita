@@ -1,0 +1,231 @@
+import { useState, useRef, useEffect } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+interface Message {
+  id: string;
+  text: string;
+  sender: "user" | "bot";
+  timestamp: string;
+}
+
+interface ChatResponse {
+  reply: string;
+  sessionId: string;
+}
+
+export default function ChatPage() {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: "welcome",
+      text: "¡Hola! Soy Licant, tu asistente virtual. ¿En qué puedo ayudarte hoy?",
+      sender: "bot",
+      timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    },
+  ]);
+  const [inputMessage, setInputMessage] = useState("");
+  const [sessionId] = useState(() => `session-${Date.now()}-${Math.random()}`);
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (message: string): Promise<ChatResponse> => {
+      const response = await apiRequest("POST", "/api/send", {
+        message,
+        sessionId,
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setIsTyping(false);
+      const newMessage: Message = {
+        id: `bot-${Date.now()}`,
+        text: data.reply,
+        sender: "bot",
+        timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+      };
+      setMessages((prev) => [...prev, newMessage]);
+    },
+    onError: (error) => {
+      setIsTyping(false);
+      console.error("❌ Error al enviar mensaje:", error);
+      toast({
+        title: "Error",
+        description: "Error al conectar con el bot. Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const message = inputMessage.trim();
+    if (!message) return;
+
+    // Add user message
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      text: message,
+      sender: "user",
+      timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setInputMessage("");
+    setIsTyping(true);
+
+    // Send to bot
+    sendMessageMutation.mutate(message);
+  };
+
+  const getCurrentTime = () => {
+    return new Date().toLocaleTimeString("es-ES", { 
+      hour: "2-digit", 
+      minute: "2-digit" 
+    });
+  };
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isTyping]);
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <Card className="w-full max-w-md h-[600px] bg-card border border-border rounded-lg shadow-xl flex flex-col overflow-hidden">
+        
+        {/* Chat Header */}
+        <div className="chat-gradient text-primary-foreground p-4 flex items-center gap-3">
+          <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+            <i className="fas fa-robot text-lg"></i>
+          </div>
+          <div className="flex-1">
+            <h1 className="font-semibold text-lg" data-testid="chat-title">Licant Bot</h1>
+            <div className="flex items-center gap-2 text-primary-foreground/80 text-sm">
+              <div className="w-2 h-2 bg-green-400 rounded-full"></div>
+              <span data-testid="connection-status">En línea</span>
+            </div>
+          </div>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full p-0"
+            data-testid="menu-button"
+          >
+            <i className="fas fa-ellipsis-vertical text-sm"></i>
+          </Button>
+        </div>
+
+        {/* Chat Messages */}
+        <div 
+          className="flex-1 overflow-y-auto scrollbar-hide bg-muted/30 p-4 space-y-4" 
+          data-testid="chat-messages"
+        >
+          {messages.map((message) => (
+            <div 
+              key={message.id} 
+              className={`flex message-enter ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+              data-testid={`message-${message.sender}-${message.id}`}
+            >
+              {message.sender === 'user' ? (
+                <div className="max-w-[80%] chat-gradient text-primary-foreground rounded-2xl rounded-br-md p-3 shadow-sm">
+                  <p className="text-sm" data-testid="user-message-text">{message.text}</p>
+                  <div className="flex items-center justify-end gap-1 mt-1">
+                    <span className="text-xs text-primary-foreground/70" data-testid="message-time">
+                      {message.timestamp}
+                    </span>
+                    <i className="fas fa-check-double text-xs text-green-300"></i>
+                  </div>
+                </div>
+              ) : (
+                <div className="max-w-[80%] bg-card border border-border rounded-2xl rounded-bl-md p-3 shadow-sm">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                      <i className="fas fa-robot text-primary text-xs"></i>
+                    </div>
+                    <span className="text-xs text-muted-foreground font-medium">Licant Bot</span>
+                  </div>
+                  <p className="text-sm text-foreground" data-testid="bot-message-text">{message.text}</p>
+                  <span className="text-xs text-muted-foreground mt-1 block" data-testid="message-time">
+                    {message.timestamp}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Typing Indicator */}
+          {isTyping && (
+            <div className="typing-indicator active" data-testid="typing-indicator">
+              <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                <i className="fas fa-robot text-primary text-xs"></i>
+              </div>
+              <div className="typing-dot"></div>
+              <div className="typing-dot"></div>
+              <div className="typing-dot"></div>
+              <span className="ml-2 text-xs text-muted-foreground">escribiendo...</span>
+            </div>
+          )}
+          
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Chat Input */}
+        <div className="border-t border-border bg-card p-4">
+          <form className="flex items-end gap-3" onSubmit={handleSubmit} data-testid="chat-form">
+            <div className="flex-1">
+              <div className="relative">
+                <Input
+                  type="text"
+                  placeholder="Escribe tu mensaje..."
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  className="w-full bg-background border border-border rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent resize-none transition-all"
+                  disabled={sendMessageMutation.isPending}
+                  data-testid="message-input"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-muted hover:bg-muted/80 rounded-lg p-0"
+                  title="Adjuntar archivo"
+                  data-testid="attach-button"
+                >
+                  <i className="fas fa-paperclip text-muted-foreground text-sm"></i>
+                </Button>
+              </div>
+            </div>
+            <Button
+              type="submit"
+              className="w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
+              disabled={sendMessageMutation.isPending || !inputMessage.trim()}
+              data-testid="send-button"
+            >
+              {sendMessageMutation.isPending ? (
+                <i className="fas fa-spinner fa-spin text-sm"></i>
+              ) : (
+                <i className="fas fa-paper-plane text-sm"></i>
+              )}
+            </Button>
+          </form>
+
+          {/* Status Bar */}
+          <div className="flex items-center justify-between mt-2 px-1">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span data-testid="server-status">Conectado al servidor</span>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Powered by Dialogflow
+            </div>
+          </div>
+        </div>
+
+      </Card>
+    </div>
+  );
+}
