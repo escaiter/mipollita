@@ -89,6 +89,6 @@ export async function sendContactEmail(contactData: ContactRequest, config: Emai
 
 // Configuration for the institution - you can modify these
 export const emailConfig: EmailConfig = {
-  to: "contacto@institucion.edu.co", // Change this to the institution's real email
-  from: "chatbot@institucion.edu.co", // Change this to a verified sender email in SendGrid
+  to: "kasitake54@gmail.com", // Institution's email where consultations are received
+  from: "kasitake54@gmail.com", // Verified sender email in SendGrid
 };
