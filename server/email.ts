@@ -1,9 +1,10 @@
-import * as sgMail from '@sendgrid/mail';
+import sgMail from '@sendgrid/mail';
 import type { ContactRequest } from '@shared/schema';
 
 // Initialize SendGrid
 if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+  console.log("✅ SendGrid configured successfully");
 } else {
   console.warn("⚠️ SENDGRID_API_KEY not found - email functionality will be disabled");
 }
@@ -88,6 +89,6 @@ export async function sendContactEmail(contactData: ContactRequest, config: Emai
 
 // Configuration for the institution - you can modify these
 export const emailConfig: EmailConfig = {
-  to: "info@institucion.edu", // Change this to the institution's email
-  from: "noreply@yourdomain.com", // Change this to a verified sender email in SendGrid
+  to: "contacto@institucion.edu.co", // Change this to the institution's real email
+  from: "chatbot@institucion.edu.co", // Change this to a verified sender email in SendGrid
 };

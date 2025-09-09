@@ -5,6 +5,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Message {
   id: string;
@@ -16,6 +19,16 @@ interface Message {
 interface ChatResponse {
   reply: string;
   sessionId: string;
+  cannotHelp?: boolean;
+  showContactForm?: boolean;
+}
+
+interface ContactFormData {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  originalQuestion?: string;
 }
 
 export default function ChatPage() {
@@ -30,6 +43,15 @@ export default function ChatPage() {
   const [inputMessage, setInputMessage] = useState("");
   const [sessionId] = useState(() => `session-${Date.now()}-${Math.random()}`);
   const [isTyping, setIsTyping] = useState(false);
+  const [showContactForm, setShowContactForm] = useState(false);
+  const [lastUserMessage, setLastUserMessage] = useState("");
+  const [contactForm, setContactForm] = useState<ContactFormData>({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+    originalQuestion: "",
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -50,6 +72,16 @@ export default function ChatPage() {
         timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages((prev) => [...prev, newMessage]);
+      
+      // Show contact form if bot cannot help
+      if (data.showContactForm) {
+        setContactForm(prev => ({
+          ...prev,
+          originalQuestion: lastUserMessage,
+          subject: `Consulta sobre: ${lastUserMessage.substring(0, 50)}${lastUserMessage.length > 50 ? '...' : ''}`
+        }));
+        setShowContactForm(true);
+      }
     },
     onError: (error) => {
       setIsTyping(false);
@@ -62,10 +94,43 @@ export default function ChatPage() {
     },
   });
 
+  const sendContactMutation = useMutation({
+    mutationFn: async (contactData: ContactFormData) => {
+      const response = await apiRequest("POST", "/api/contact", contactData);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "✅ Consulta enviada",
+        description: data.message,
+        variant: "default",
+      });
+      setShowContactForm(false);
+      setContactForm({
+        name: "",
+        email: "",
+        subject: "",
+        message: "",
+        originalQuestion: "",
+      });
+    },
+    onError: (error) => {
+      console.error("❌ Error sending contact form:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo enviar tu consulta. Intenta de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const message = inputMessage.trim();
     if (!message) return;
+
+    // Store the last user message for the contact form
+    setLastUserMessage(message);
 
     // Add user message
     const userMessage: Message = {
@@ -80,6 +145,26 @@ export default function ChatPage() {
 
     // Send to bot
     sendMessageMutation.mutate(message);
+  };
+
+  const handleContactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactForm.name || !contactForm.email || !contactForm.subject || !contactForm.message) {
+      toast({
+        title: "Error",
+        description: "Por favor, completa todos los campos obligatorios.",
+        variant: "destructive",
+      });
+      return;
+    }
+    sendContactMutation.mutate(contactForm);
+  };
+
+  const handleContactInputChange = (field: keyof ContactFormData, value: string) => {
+    setContactForm(prev => ({
+      ...prev,
+      [field]: value
+    }));
   };
 
   const getCurrentTime = () => {
@@ -226,6 +311,126 @@ export default function ChatPage() {
         </div>
 
       </Card>
+
+      {/* Contact Form Dialog */}
+      <Dialog open={showContactForm} onOpenChange={setShowContactForm}>
+        <DialogContent className="max-w-md mx-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold flex items-center gap-2">
+              <i className="fas fa-envelope text-primary"></i>
+              Contactar a la Institución
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="text-sm text-muted-foreground mb-4">
+            Parece que no pude ayudarte con tu consulta. Completa este formulario y tu mensaje será enviado directamente a la institución.
+          </div>
+
+          <form onSubmit={handleContactSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="name" className="text-sm font-medium">
+                  Nombre *
+                </Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Tu nombre"
+                  value={contactForm.name}
+                  onChange={(e) => handleContactInputChange("name", e.target.value)}
+                  className="mt-1"
+                  data-testid="contact-name-input"
+                  required
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="email" className="text-sm font-medium">
+                  Email *
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={contactForm.email}
+                  onChange={(e) => handleContactInputChange("email", e.target.value)}
+                  className="mt-1"
+                  data-testid="contact-email-input"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="subject" className="text-sm font-medium">
+                Asunto *
+              </Label>
+              <Input
+                id="subject"
+                type="text"
+                placeholder="Asunto de tu consulta"
+                value={contactForm.subject}
+                onChange={(e) => handleContactInputChange("subject", e.target.value)}
+                className="mt-1"
+                data-testid="contact-subject-input"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="message" className="text-sm font-medium">
+                Mensaje *
+              </Label>
+              <Textarea
+                id="message"
+                placeholder="Describe tu consulta en detalle..."
+                value={contactForm.message}
+                onChange={(e) => handleContactInputChange("message", e.target.value)}
+                className="mt-1 min-h-[100px]"
+                data-testid="contact-message-input"
+                required
+              />
+            </div>
+
+            {contactForm.originalQuestion && (
+              <div className="p-3 bg-muted rounded-lg">
+                <Label className="text-xs text-muted-foreground">Tu pregunta original:</Label>
+                <p className="text-sm mt-1 italic">"{contactForm.originalQuestion}"</p>
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowContactForm(false)}
+                className="flex-1"
+                data-testid="contact-cancel-button"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                className="flex-1"
+                disabled={sendContactMutation.isPending}
+                data-testid="contact-send-button"
+              >
+                {sendContactMutation.isPending ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Enviando...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-paper-plane mr-2"></i>
+                    Enviar
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
