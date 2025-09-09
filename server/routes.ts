@@ -1,12 +1,30 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { chatRequestSchema, type ChatRequest } from "@shared/schema";
+import { chatRequestSchema, contactRequestSchema, type ChatRequest, type ContactRequest } from "@shared/schema";
 import { z } from "zod";
+import { sendContactEmail, emailConfig } from "./email";
 
 // Import required packages for Dialogflow
 import * as dialogflow from "@google-cloud/dialogflow";
 import { v4 as uuidv4 } from "uuid";
+
+// Helper function to detect if bot response indicates it cannot help
+function isUnhelpfulResponse(response: string): boolean {
+  const unhelpfulPatterns = [
+    /no pude (procesar|entender|ayudar)/i,
+    /no entiendo/i,
+    /no tengo información/i,
+    /disculpa.*problemas técnicos/i,
+    /no puedo responder/i,
+    /no sé/i,
+    /lo siento.*no/i,
+    /problema.*técnico/i,
+    /error.*procesar/i
+  ];
+  
+  return unhelpfulPatterns.some(pattern => pattern.test(response));
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize Dialogflow session client
@@ -116,11 +134,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sender: "bot",
         });
 
+        // Check if the bot response indicates it cannot help
+        const cannotHelp = isUnhelpfulResponse(botReply) || 
+                          (result.intentDetectionConfidence && result.intentDetectionConfidence < 0.5);
+
         res.json({ 
           reply: botReply, 
           sessionId,
           confidence: result.intentDetectionConfidence,
-          intent: result.intent?.displayName 
+          intent: result.intent?.displayName,
+          cannotHelp: cannotHelp,
+          showContactForm: cannotHelp
         });
 
       } catch (dialogflowError) {
@@ -160,6 +184,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("❌ Error getting chat history:", error);
       res.status(500).json({ error: "Failed to retrieve chat history" });
+    }
+  });
+
+  // Contact form endpoint - sends email when bot cannot help
+  app.post("/api/contact", async (req, res) => {
+    try {
+      console.log("📧 Contact form submission received:", req.body);
+      
+      // Validate request body
+      const validationResult = contactRequestSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid contact form data",
+          details: validationResult.error.issues 
+        });
+      }
+
+      const contactData: ContactRequest = validationResult.data;
+
+      // Send email to institution
+      const emailSent = await sendContactEmail(contactData, emailConfig);
+
+      if (emailSent) {
+        console.log("✅ Contact email sent successfully");
+        res.json({ 
+          success: true, 
+          message: "Tu consulta ha sido enviada correctamente. La institución te contactará pronto." 
+        });
+      } else {
+        console.error("❌ Failed to send contact email");
+        res.status(500).json({ 
+          error: "Email sending failed",
+          message: "Hubo un problema al enviar tu consulta. Por favor, intenta más tarde." 
+        });
+      }
+
+    } catch (error) {
+      console.error("❌ ERROR en /api/contact:", error);
+      res.status(500).json({ 
+        error: "Internal server error",
+        message: "Error interno del servidor. Por favor, intenta más tarde."
+      });
     }
   });
 
