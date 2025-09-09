@@ -13,13 +13,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   let sessionClient: any = null;
   
   try {
-    // Try to initialize Dialogflow client
-    // This will work if GOOGLE_APPLICATION_CREDENTIALS is properly set
-    sessionClient = new dialogflow.SessionsClient();
-    console.log("✅ Dialogflow client initialized successfully");
+    // Parse the JSON credentials from environment variable
+    const credentialsJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+    if (credentialsJson) {
+      const credentials = JSON.parse(credentialsJson);
+      sessionClient = new dialogflow.SessionsClient({
+        credentials: credentials,
+        projectId: credentials.project_id,
+      });
+      console.log("✅ Dialogflow client initialized successfully with project:", credentials.project_id);
+    } else {
+      // Fallback to default credential detection
+      sessionClient = new dialogflow.SessionsClient();
+      console.log("✅ Dialogflow client initialized with default credentials");
+    }
   } catch (error) {
     console.error("❌ Failed to initialize Dialogflow client:", error.message);
-    console.log("💡 Make sure GOOGLE_APPLICATION_CREDENTIALS environment variable is set");
+    console.log("💡 Make sure GOOGLE_APPLICATION_CREDENTIALS_JSON environment variable is set with valid JSON");
   }
 
   // Chat endpoint for Dialogflow integration
@@ -63,8 +73,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Get project ID from environment variable or use default
-      const projectId = process.env.GOOGLE_CLOUD_PROJECT_ID || process.env.DIALOGFLOW_PROJECT_ID || "newagent-h9i9";
+      // Get project ID from credentials or environment variable or use default
+      let projectId = "newagent-h9i9"; // default fallback
+      try {
+        const credentialsJson = process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON;
+        if (credentialsJson) {
+          const credentials = JSON.parse(credentialsJson);
+          projectId = credentials.project_id;
+        } else {
+          projectId = process.env.GOOGLE_CLOUD_PROJECT_ID || process.env.DIALOGFLOW_PROJECT_ID || "newagent-h9i9";
+        }
+      } catch (error) {
+        console.log("Using default project ID:", projectId);
+      }
       
       // Create session path for Dialogflow
       const sessionPath = sessionClient.projectAgentSessionPath(projectId, sessionId);
