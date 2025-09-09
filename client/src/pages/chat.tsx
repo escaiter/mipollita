@@ -277,10 +277,18 @@ export default function ChatPage() {
                   variant="ghost"
                   size="sm"
                   className="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-muted hover:bg-muted/80 rounded-lg p-0"
-                  title="Adjuntar archivo"
-                  data-testid="attach-button"
+                  title="Contactar a la institución"
+                  onClick={() => {
+                    setContactForm(prev => ({
+                      ...prev,
+                      originalQuestion: "",
+                      subject: "Consulta general"
+                    }));
+                    setShowContactForm(true);
+                  }}
+                  data-testid="contact-button"
                 >
-                  <i className="fas fa-paperclip text-muted-foreground text-sm"></i>
+                  <i className="fas fa-envelope text-muted-foreground text-sm"></i>
                 </Button>
               </div>
             </div>
@@ -323,7 +331,10 @@ export default function ChatPage() {
           </DialogHeader>
           
           <div className="text-sm text-muted-foreground mb-4">
-            Parece que no pude ayudarte con tu consulta. Completa este formulario y tu mensaje será enviado directamente a la institución.
+            {contactForm.originalQuestion 
+              ? "Parece que no pude ayudarte con tu consulta. Completa este formulario y tu mensaje será enviado directamente a la institución."
+              : "¿Tienes una consulta específica? Completa este formulario y tu mensaje será enviado directamente a la institución."
+            }
           </div>
 
           <form onSubmit={handleContactSubmit} className="space-y-4">
