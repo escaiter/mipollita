@@ -81,8 +81,11 @@ export async function sendContactEmail(contactData: ContactRequest, config: Emai
     console.log("✅ Contact email sent successfully to institution");
     return true;
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("❌ Error sending contact email:", error);
+    if (error.response && error.response.body && error.response.body.errors) {
+      console.error("📧 SendGrid error details:", error.response.body.errors);
+    }
     return false;
   }
 }
@@ -90,5 +93,5 @@ export async function sendContactEmail(contactData: ContactRequest, config: Emai
 // Configuration for the institution - you can modify these
 export const emailConfig: EmailConfig = {
   to: "kasitake54@gmail.com", // Institution's email where consultations are received
-  from: "kasitake54@gmail.com", // Verified sender email in SendGrid
+  from: "noreply@kasitake54.com", // Verified sender email in SendGrid - needs to be verified
 };
