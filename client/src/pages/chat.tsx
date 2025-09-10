@@ -195,6 +195,28 @@ export default function ChatPage() {
     });
   };
 
+  const clearChat = () => {
+    // Reset messages to only show the welcome message
+    setMessages([
+      {
+        id: "welcome",
+        text: "¡Hola! Soy Licant, tu asistente virtual. ¿En qué puedo ayudarte hoy?",
+        sender: "bot",
+        timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+      },
+    ]);
+    
+    // Clear any typing state
+    setIsTyping(false);
+    
+    // Show confirmation toast
+    toast({
+      title: "Chat limpiado",
+      description: "El historial de conversación ha sido borrado",
+      variant: "default",
+    });
+  };
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
@@ -247,6 +269,10 @@ export default function ChatPage() {
               <DropdownMenuItem onClick={toggleTheme} data-testid="theme-toggle">
                 <i className={`fas ${theme === "light" ? "fa-moon" : "fa-sun"} mr-2 text-sm`}></i>
                 {theme === "light" ? "Tema oscuro" : "Tema claro"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={clearChat} data-testid="clear-chat">
+                <i className="fas fa-trash mr-2 text-sm"></i>
+                Borrar chat
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
