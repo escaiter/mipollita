@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import licantBotImage from "@assets/image_1757528133840.png";
 
 interface Message {
   id: string;
@@ -217,8 +218,12 @@ export default function ChatPage() {
         
         {/* Chat Header */}
         <div className="chat-gradient text-primary-foreground p-4 flex items-center gap-3">
-          <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-            <i className="fas fa-robot text-lg"></i>
+          <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center p-0.5">
+            <img 
+              src={licantBotImage} 
+              alt="Licant Bot" 
+              className="w-9 h-9 object-contain rounded-full"
+            />
           </div>
           <div className="flex-1">
             <h1 className="font-semibold text-lg" data-testid="chat-title">Licant Bot</h1>
@@ -271,8 +276,12 @@ export default function ChatPage() {
               ) : (
                 <div className="max-w-[80%] bg-card border border-border rounded-2xl rounded-bl-md p-3 shadow-sm">
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
-                      <i className="fas fa-robot text-primary text-xs"></i>
+                    <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center p-0.5">
+                      <img 
+                        src={licantBotImage} 
+                        alt="Licant Bot" 
+                        className="w-full h-full object-contain rounded-full"
+                      />
                     </div>
                     <span className="text-xs text-muted-foreground font-medium">Licant Bot</span>
                   </div>
@@ -288,8 +297,12 @@ export default function ChatPage() {
           {/* Typing Indicator */}
           {isTyping && (
             <div className="typing-indicator active" data-testid="typing-indicator">
-              <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                <i className="fas fa-robot text-primary text-xs"></i>
+              <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center mr-2 p-0.5">
+                <img 
+                  src={licantBotImage} 
+                  alt="Licant Bot" 
+                  className="w-full h-full object-contain rounded-full"
+                />
               </div>
               <div className="typing-dot"></div>
               <div className="typing-dot"></div>
