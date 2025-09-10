@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 interface Message {
   id: string;
@@ -45,6 +46,7 @@ export default function ChatPage() {
   const [isTyping, setIsTyping] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [lastUserMessage, setLastUserMessage] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [contactForm, setContactForm] = useState<ContactFormData>({
     name: "",
     email: "",
@@ -174,9 +176,40 @@ export default function ChatPage() {
     });
   };
 
+  const toggleTheme = () => {
+    const newTheme = theme === "light" ? "dark" : "light";
+    setTheme(newTheme);
+    localStorage.setItem("chat-theme", newTheme);
+    
+    if (newTheme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+    
+    toast({
+      title: `Tema ${newTheme === "dark" ? "oscuro" : "claro"} activado`,
+      description: `El chat ahora usa el tema ${newTheme === "dark" ? "oscuro" : "claro"}`,
+      variant: "default",
+    });
+  };
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isTyping]);
+
+  useEffect(() => {
+    // Load theme from localStorage on mount
+    const savedTheme = localStorage.getItem("chat-theme") as "light" | "dark" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+      if (savedTheme === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -194,14 +227,24 @@ export default function ChatPage() {
               <span data-testid="connection-status">En línea</span>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full p-0"
-            data-testid="menu-button"
-          >
-            <i className="fas fa-ellipsis-vertical text-sm"></i>
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full p-0"
+                data-testid="menu-button"
+              >
+                <i className="fas fa-ellipsis-vertical text-sm"></i>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onClick={toggleTheme} data-testid="theme-toggle">
+                <i className={`fas ${theme === "light" ? "fa-moon" : "fa-sun"} mr-2 text-sm`}></i>
+                {theme === "light" ? "Tema oscuro" : "Tema claro"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {/* Chat Messages */}
