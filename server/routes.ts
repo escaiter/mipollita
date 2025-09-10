@@ -1,9 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { chatRequestSchema, contactRequestSchema, type ChatRequest, type ContactRequest } from "@shared/schema";
+import { chatRequestSchema, contactRequestSchema, errorReportRequestSchema, type ChatRequest, type ContactRequest, type ErrorReportRequest } from "@shared/schema";
 import { z } from "zod";
-import { sendContactEmail, emailConfig } from "./email";
+import { sendContactEmail, sendErrorReportEmail, emailConfig } from "./email";
 
 // Import required packages for Dialogflow
 import * as dialogflow from "@google-cloud/dialogflow";
@@ -222,6 +222,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     } catch (error) {
       console.error("❌ ERROR en /api/contact:", error);
+      res.status(500).json({ 
+        error: "Internal server error",
+        message: "Error interno del servidor. Por favor, intenta más tarde."
+      });
+    }
+  });
+
+  // Error report endpoint - sends detailed error reports about chatbot behavior
+  app.post("/api/error-report", async (req, res) => {
+    try {
+      console.log("🐛 Error report submission received:", req.body);
+      
+      // Validate request body
+      const validationResult = errorReportRequestSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid error report data",
+          details: validationResult.error.issues 
+        });
+      }
+
+      const errorData: ErrorReportRequest = validationResult.data;
+
+      // Send error report email to institution
+      const emailSent = await sendErrorReportEmail(errorData, emailConfig);
+
+      if (emailSent) {
+        console.log("✅ Error report email sent successfully");
+        res.json({ 
+          success: true, 
+          message: "Tu reporte de error ha sido enviado correctamente. Gracias por ayudarnos a mejorar el chatbot." 
+        });
+      } else {
+        console.error("❌ Failed to send error report email");
+        res.status(500).json({ 
+          error: "Email sending failed",
+          message: "Hubo un problema al enviar tu reporte. Por favor, intenta más tarde." 
+        });
+      }
+
+    } catch (error) {
+      console.error("❌ ERROR en /api/error-report:", error);
       res.status(500).json({ 
         error: "Internal server error",
         message: "Error interno del servidor. Por favor, intenta más tarde."

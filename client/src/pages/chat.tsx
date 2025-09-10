@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import licantBotImage from "@assets/image_1757528133840.png";
 
 interface Message {
@@ -33,6 +34,16 @@ interface ContactFormData {
   originalQuestion?: string;
 }
 
+interface ErrorReportFormData {
+  name: string;
+  email: string;
+  errorType: string;
+  originalQuestion: string;
+  expectedResponse: string;
+  description: string;
+  botResponse: string;
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -46,7 +57,9 @@ export default function ChatPage() {
   const [sessionId] = useState(() => `session-${Date.now()}-${Math.random()}`);
   const [isTyping, setIsTyping] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
+  const [showErrorReportForm, setShowErrorReportForm] = useState(false);
   const [lastUserMessage, setLastUserMessage] = useState("");
+  const [lastBotMessage, setLastBotMessage] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [contactForm, setContactForm] = useState<ContactFormData>({
     name: "",
@@ -54,6 +67,15 @@ export default function ChatPage() {
     subject: "",
     message: "",
     originalQuestion: "",
+  });
+  const [errorReportForm, setErrorReportForm] = useState<ErrorReportFormData>({
+    name: "",
+    email: "",
+    errorType: "",
+    originalQuestion: "",
+    expectedResponse: "",
+    description: "",
+    botResponse: "",
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -75,6 +97,9 @@ export default function ChatPage() {
         timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages((prev) => [...prev, newMessage]);
+      
+      // Store the last bot message for error reporting
+      setLastBotMessage(data.reply);
       
       // Show contact form if bot cannot help
       if (data.showContactForm) {
@@ -127,6 +152,38 @@ export default function ChatPage() {
     },
   });
 
+  const sendErrorReportMutation = useMutation({
+    mutationFn: async (errorData: ErrorReportFormData) => {
+      const response = await apiRequest("POST", "/api/error-report", errorData);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "🐛 Reporte enviado",
+        description: data.message,
+        variant: "default",
+      });
+      setShowErrorReportForm(false);
+      setErrorReportForm({
+        name: "",
+        email: "",
+        errorType: "",
+        originalQuestion: "",
+        expectedResponse: "",
+        description: "",
+        botResponse: "",
+      });
+    },
+    onError: (error) => {
+      console.error("❌ Error sending error report:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo enviar tu reporte. Intenta de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const message = inputMessage.trim();
@@ -168,6 +225,38 @@ export default function ChatPage() {
       ...prev,
       [field]: value
     }));
+  };
+
+  const handleErrorReportSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!errorReportForm.name || !errorReportForm.email || !errorReportForm.errorType || 
+        !errorReportForm.originalQuestion || !errorReportForm.expectedResponse || 
+        !errorReportForm.description || !errorReportForm.botResponse) {
+      toast({
+        title: "Error",
+        description: "Por favor, completa todos los campos obligatorios.",
+        variant: "destructive",
+      });
+      return;
+    }
+    sendErrorReportMutation.mutate(errorReportForm);
+  };
+
+  const handleErrorReportInputChange = (field: keyof ErrorReportFormData, value: string) => {
+    setErrorReportForm(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const openErrorReportForm = () => {
+    // Pre-fill with last interaction data
+    setErrorReportForm(prev => ({
+      ...prev,
+      originalQuestion: lastUserMessage || "",
+      botResponse: lastBotMessage || "",
+    }));
+    setShowErrorReportForm(true);
   };
 
   const getCurrentTime = () => {
@@ -273,6 +362,10 @@ export default function ChatPage() {
               <DropdownMenuItem onClick={clearChat} data-testid="clear-chat">
                 <i className="fas fa-trash mr-2 text-sm"></i>
                 Borrar chat
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openErrorReportForm} data-testid="error-report">
+                <i className="fas fa-bug mr-2 text-sm"></i>
+                Reportar error
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -517,6 +610,170 @@ export default function ChatPage() {
                   <>
                     <i className="fas fa-paper-plane mr-2"></i>
                     Enviar
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Error Report Form Dialog */}
+      <Dialog open={showErrorReportForm} onOpenChange={setShowErrorReportForm}>
+        <DialogContent className="max-w-md mx-auto max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold flex items-center gap-2">
+              <i className="fas fa-bug text-red-600"></i>
+              Reportar Error del Chatbot
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="text-sm text-muted-foreground mb-4">
+            ¿El chatbot no respondió correctamente? Ayúdanos a mejorar reportando el problema.
+          </div>
+
+          <form onSubmit={handleErrorReportSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="error-name" className="text-sm font-medium">
+                  Nombre *
+                </Label>
+                <Input
+                  id="error-name"
+                  type="text"
+                  placeholder="Tu nombre"
+                  value={errorReportForm.name}
+                  onChange={(e) => handleErrorReportInputChange("name", e.target.value)}
+                  className="mt-1"
+                  data-testid="error-name-input"
+                  required
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="error-email" className="text-sm font-medium">
+                  Email *
+                </Label>
+                <Input
+                  id="error-email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={errorReportForm.email}
+                  onChange={(e) => handleErrorReportInputChange("email", e.target.value)}
+                  className="mt-1"
+                  data-testid="error-email-input"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="error-type" className="text-sm font-medium">
+                Tipo de error *
+              </Label>
+              <Select 
+                value={errorReportForm.errorType} 
+                onValueChange={(value) => handleErrorReportInputChange("errorType", value)}
+              >
+                <SelectTrigger className="mt-1" data-testid="error-type-select">
+                  <SelectValue placeholder="Selecciona el tipo de error" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="respuesta-incorrecta">Respuesta incorrecta del bot</SelectItem>
+                  <SelectItem value="no-entendio">El bot no entendió mi pregunta</SelectItem>
+                  <SelectItem value="error-tecnico">Problema técnico/error del sistema</SelectItem>
+                  <SelectItem value="sugerencia">Sugerencia de mejora</SelectItem>
+                  <SelectItem value="otro">Otro</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="error-original-question" className="text-sm font-medium">
+                Tu pregunta original *
+              </Label>
+              <Input
+                id="error-original-question"
+                type="text"
+                placeholder="¿Qué le preguntaste al bot?"
+                value={errorReportForm.originalQuestion}
+                onChange={(e) => handleErrorReportInputChange("originalQuestion", e.target.value)}
+                className="mt-1"
+                data-testid="error-original-question-input"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="error-bot-response" className="text-sm font-medium">
+                Respuesta del bot *
+              </Label>
+              <Textarea
+                id="error-bot-response"
+                placeholder="¿Qué respondió el bot?"
+                value={errorReportForm.botResponse}
+                onChange={(e) => handleErrorReportInputChange("botResponse", e.target.value)}
+                className="mt-1 min-h-[60px]"
+                data-testid="error-bot-response-input"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="error-expected-response" className="text-sm font-medium">
+                ¿Qué esperabas que respondiera? *
+              </Label>
+              <Textarea
+                id="error-expected-response"
+                placeholder="Describe la respuesta que esperabas..."
+                value={errorReportForm.expectedResponse}
+                onChange={(e) => handleErrorReportInputChange("expectedResponse", e.target.value)}
+                className="mt-1 min-h-[60px]"
+                data-testid="error-expected-response-input"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="error-description" className="text-sm font-medium">
+                Descripción del problema *
+              </Label>
+              <Textarea
+                id="error-description"
+                placeholder="Explica en detalle cuál fue el problema..."
+                value={errorReportForm.description}
+                onChange={(e) => handleErrorReportInputChange("description", e.target.value)}
+                className="mt-1 min-h-[80px]"
+                data-testid="error-description-input"
+                required
+              />
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowErrorReportForm(false)}
+                className="flex-1"
+                data-testid="error-cancel-button"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                className="flex-1 bg-red-600 hover:bg-red-700"
+                disabled={sendErrorReportMutation.isPending}
+                data-testid="error-send-button"
+              >
+                {sendErrorReportMutation.isPending ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Enviando...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-bug mr-2"></i>
+                    Enviar reporte
                   </>
                 )}
               </Button>

@@ -48,5 +48,17 @@ export const contactRequestSchema = z.object({
   originalQuestion: z.string().optional(),
 });
 
+// Schema for error report form
+export const errorReportRequestSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Valid email is required"),
+  errorType: z.string().min(1, "Error type is required"),
+  originalQuestion: z.string().min(1, "Original question is required"),
+  expectedResponse: z.string().min(1, "Expected response is required"),
+  description: z.string().min(1, "Error description is required"),
+  botResponse: z.string().min(1, "Bot response is required"),
+});
+
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 export type ContactRequest = z.infer<typeof contactRequestSchema>;
+export type ErrorReportRequest = z.infer<typeof errorReportRequestSchema>;
