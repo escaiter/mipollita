@@ -48,7 +48,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome",
-      text: "¡Hola! Soy Licant, tu asistente virtual. ¿En qué puedo ayudarte hoy?",
+      text: "¡Hola! Soy Licant, tu asistente virtual del Liceo Antioqueño. Te ayudo con información institucional, procesos académicos y más. Si necesitas contactar directamente con la institución, usa el ícono 📧 junto al campo de mensaje. ¿En qué puedo ayudarte hoy?",
       sender: "bot",
       timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
     },
@@ -435,6 +435,13 @@ export default function ChatPage() {
 
         {/* Chat Input */}
         <div className="border-t border-border bg-card p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-muted-foreground">💬 Escribe tu mensaje</span>
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              📧 Contacto directo 
+              <i className="fas fa-envelope text-xs"></i>
+            </span>
+          </div>
           <form className="flex items-end gap-3" onSubmit={handleSubmit} data-testid="chat-form">
             <div className="flex-1">
               <div className="relative">
