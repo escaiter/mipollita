@@ -44,6 +44,13 @@ interface ErrorReportFormData {
   botResponse: string;
 }
 
+interface FrequentQuestion {
+  id: string;
+  icon: string;
+  text: string;
+  question: string;
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -61,6 +68,7 @@ export default function ChatPage() {
   const [lastUserMessage, setLastUserMessage] = useState("");
   const [lastBotMessage, setLastBotMessage] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [showFrequentQuestions, setShowFrequentQuestions] = useState(true);
   const [contactForm, setContactForm] = useState<ContactFormData>({
     name: "",
     email: "",
@@ -79,6 +87,79 @@ export default function ChatPage() {
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  // Preguntas frecuentes específicas para el Liceo Antioqueño
+  const frequentQuestions: FrequentQuestion[] = [
+    {
+      id: "horarios",
+      icon: "fa-clock",
+      text: "Horarios de clases",
+      question: "¿Cuáles son los horarios de clases del Liceo Antioqueño?"
+    },
+    {
+      id: "matricula",
+      icon: "fa-file-signature",
+      text: "Proceso de matrícula",
+      question: "¿Cómo es el proceso de matrícula en el Liceo Antioqueño?"
+    },
+    {
+      id: "calendario",
+      icon: "fa-calendar-alt",
+      text: "Calendario académico",
+      question: "¿Cuál es el calendario académico del Liceo Antioqueño?"
+    },
+    {
+      id: "admision",
+      icon: "fa-graduation-cap",
+      text: "Requisitos de admisión",
+      question: "¿Cuáles son los requisitos para ingresar al Liceo Antioqueño?"
+    },
+    {
+      id: "becas",
+      icon: "fa-hand-holding-usd",
+      text: "Becas y ayudas",
+      question: "¿Qué becas y ayudas financieras ofrece el Liceo Antioqueño?"
+    },
+    {
+      id: "costos",
+      icon: "fa-money-bill-wave",
+      text: "Costos y pagos",
+      question: "¿Cuáles son los costos educativos del Liceo Antioqueño?"
+    },
+    {
+      id: "programas",
+      icon: "fa-book-open",
+      text: "Programas académicos",
+      question: "¿Qué programas académicos ofrece el Liceo Antioqueño?"
+    },
+    {
+      id: "contacto",
+      icon: "fa-phone",
+      text: "Información de contacto",
+      question: "¿Cuál es la información de contacto del Liceo Antioqueño?"
+    }
+  ];
+
+  // Función para enviar una pregunta frecuente automáticamente
+  const handleFrequentQuestionClick = (question: FrequentQuestion) => {
+    // Ocultar las preguntas frecuentes
+    setShowFrequentQuestions(false);
+    
+    // Agregar el mensaje del usuario
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      text: question.question,
+      sender: "user",
+      timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
+    };
+    
+    setMessages((prev) => [...prev, userMessage]);
+    setLastUserMessage(question.question);
+    setIsTyping(true);
+    
+    // Enviar el mensaje al bot
+    sendMessageMutation.mutate(question.question);
+  };
 
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string): Promise<ChatResponse> => {
@@ -189,6 +270,9 @@ export default function ChatPage() {
     const message = inputMessage.trim();
     if (!message) return;
 
+    // Hide frequent questions when user starts chatting
+    setShowFrequentQuestions(false);
+
     // Store the last user message for the contact form
     setLastUserMessage(message);
 
@@ -289,7 +373,7 @@ export default function ChatPage() {
     setMessages([
       {
         id: "welcome",
-        text: "¡Hola! Soy Licant, tu asistente virtual. ¿En qué puedo ayudarte hoy?",
+        text: "¡Hola! Soy Licant, tu asistente virtual del Liceo Antioqueño. Te ayudo con información institucional, procesos académicos y más. Si necesitas contactar directamente con la institución, usa el ícono 📧 junto al campo de mensaje. ¿En qué puedo ayudarte hoy?",
         sender: "bot",
         timestamp: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
       },
@@ -297,6 +381,9 @@ export default function ChatPage() {
     
     // Clear any typing state
     setIsTyping(false);
+    
+    // Show frequent questions again after clearing chat
+    setShowFrequentQuestions(true);
     
     // Show confirmation toast
     toast({
@@ -359,6 +446,10 @@ export default function ChatPage() {
                 <i className={`fas ${theme === "light" ? "fa-moon" : "fa-sun"} mr-2 text-sm`}></i>
                 {theme === "light" ? "Tema oscuro" : "Tema claro"}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowFrequentQuestions(!showFrequentQuestions)} data-testid="toggle-frequent-questions">
+                <i className="fas fa-question-circle mr-2 text-sm"></i>
+                {showFrequentQuestions ? "Ocultar preguntas" : "Preguntas frecuentes"}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={clearChat} data-testid="clear-chat">
                 <i className="fas fa-trash mr-2 text-sm"></i>
                 Borrar chat
@@ -412,6 +503,45 @@ export default function ChatPage() {
               )}
             </div>
           ))}
+
+          {/* Frequent Questions */}
+          {showFrequentQuestions && (
+            <div className="frequent-questions-container" data-testid="frequent-questions">
+              <div className="flex justify-center mb-3">
+                <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">
+                  Preguntas frecuentes 👇
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 max-w-4xl mx-auto">
+                {frequentQuestions.map((fq) => (
+                  <button
+                    key={fq.id}
+                    onClick={() => handleFrequentQuestionClick(fq)}
+                    className="frequent-question-card group bg-card border border-border hover:border-primary/30 rounded-xl p-3 text-left transition-all duration-200 hover:shadow-md hover:scale-105 active:scale-95"
+                    data-testid={`frequent-question-${fq.id}`}
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-8 h-8 bg-primary/10 group-hover:bg-primary/20 rounded-lg flex items-center justify-center transition-colors">
+                        <i className={`fas ${fq.icon} text-primary text-sm`}></i>
+                      </div>
+                    </div>
+                    <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">
+                      {fq.text}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-center mt-4">
+                <button
+                  onClick={() => setShowFrequentQuestions(false)}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="hide-frequent-questions"
+                >
+                  Ocultar preguntas frecuentes ✕
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Typing Indicator */}
           {isTyping && (
