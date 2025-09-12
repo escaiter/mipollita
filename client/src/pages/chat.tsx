@@ -425,9 +425,19 @@ export default function ChatPage() {
           </div>
           <div className="flex-1">
             <h1 className="font-semibold text-lg" data-testid="chat-title">Licant Bot</h1>
-            <div className="flex items-center gap-2 text-primary-foreground/80 text-sm">
-              <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-              <span data-testid="connection-status">En línea</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-primary-foreground/80 text-sm">
+                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
+                <span data-testid="connection-status">En línea</span>
+              </div>
+              <div className="text-primary-foreground/60 text-xs">
+                <span className="bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-full text-[10px] font-medium">
+                  BETA
+                </span>
+                <span className="ml-2">
+                  Puede tener errores. ¡Ten paciencia! 🙏
+                </span>
+              </div>
             </div>
           </div>
           <DropdownMenu>
