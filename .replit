@@ -54,9 +54,5 @@ externalPort = 3000
 localPort = 40889
 externalPort = 3001
 
-[[ports]]
-localPort = 46265
-externalPort = 4200
-
 [agent]
 integrations = ["javascript_sendgrid:1.0.0"]
