@@ -1,0 +1,467 @@
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat con Dialogflow - Licant Bot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        borderRadius: {
+          lg: "var(--radius)",
+          md: "calc(var(--radius) - 2px)",
+          sm: "calc(var(--radius) - 4px)",
+        },
+        colors: {
+          background: "var(--background)",
+          foreground: "var(--foreground)",
+          card: {
+            DEFAULT: "var(--card)",
+            foreground: "var(--card-foreground)",
+          },
+          popover: {
+            DEFAULT: "var(--popover)",
+            foreground: "var(--popover-foreground)",
+          },
+          primary: {
+            DEFAULT: "var(--primary)",
+            foreground: "var(--primary-foreground)",
+          },
+          secondary: {
+            DEFAULT: "var(--secondary)",
+            foreground: "var(--secondary-foreground)",
+          },
+          muted: {
+            DEFAULT: "var(--muted)",
+            foreground: "var(--muted-foreground)",
+          },
+          accent: {
+            DEFAULT: "var(--accent)",
+            foreground: "var(--accent-foreground)",
+          },
+          destructive: {
+            DEFAULT: "var(--destructive)",
+            foreground: "var(--destructive-foreground)",
+          },
+          border: "var(--border)",
+          input: "var(--input)",
+          ring: "var(--ring)",
+        },
+        fontFamily: {
+          sans: ["var(--font-sans)"],
+        }
+      },
+    }
+  };
+  </script>
+  <style>
+    :root {
+      --background: hsl(210 40% 98%);
+      --foreground: hsl(222.2 84% 4.9%);
+      --card: hsl(0 0% 100%);
+      --card-foreground: hsl(222.2 84% 4.9%);
+      --popover: hsl(0 0% 100%);
+      --popover-foreground: hsl(222.2 84% 4.9%);
+      --primary: hsl(221.2 83.2% 53.3%);
+      --primary-foreground: hsl(210 40% 98%);
+      --secondary: hsl(210 40% 96%);
+      --secondary-foreground: hsl(222.2 47.4% 11.2%);
+      --muted: hsl(210 40% 96%);
+      --muted-foreground: hsl(215.4 16.3% 46.9%);
+      --accent: hsl(210 40% 96%);
+      --accent-foreground: hsl(222.2 47.4% 11.2%);
+      --destructive: hsl(0 84.2% 60.2%);
+      --destructive-foreground: hsl(210 40% 98%);
+      --border: hsl(214.3 31.8% 91.4%);
+      --input: hsl(214.3 31.8% 91.4%);
+      --ring: hsl(221.2 83.2% 53.3%);
+      --radius: 0.75rem;
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      border-color: var(--border);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--background);
+      color: var(--foreground);
+    }
+
+    .chat-gradient {
+      background: linear-gradient(135deg, hsl(221.2 83.2% 53.3%) 0%, hsl(221.2 83.2% 43.3%) 100%);
+    }
+
+    .typing-indicator {
+      display: none;
+    }
+
+    .typing-indicator.active {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      margin: 8px 0;
+      max-width: fit-content;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--muted-foreground);
+      border-radius: 50%;
+      animation: typing 1.4s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.4;
+      }
+      30% {
+        transform: translateY(-10px);
+        opacity: 1;
+      }
+    }
+
+    .message-enter {
+      animation: messageSlide 0.3s ease-out;
+    }
+
+    @keyframes messageSlide {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .scrollbar-hide {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-background">
+  <!-- @COMPONENT: ChatApplication [Main chat interface container] -->
+  <div class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md h-[600px] bg-card border border-border rounded-lg shadow-xl flex flex-col overflow-hidden">
+      
+      <!-- @COMPONENT: ChatHeader [Bot info and status] -->
+      <div class="chat-gradient text-primary-foreground p-4 flex items-center gap-3">
+        <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+          <i class="fas fa-robot text-lg"></i>
+        </div>
+        <div class="flex-1">
+          <h1 class="font-semibold text-lg" data-mock="true">Licant Bot</h1>
+          <div class="flex items-center gap-2 text-primary-foreground/80 text-sm">
+            <div class="w-2 h-2 bg-green-400 rounded-full"></div>
+            <span data-mock="true">En línea</span>
+          </div>
+        </div>
+        <button class="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center transition-colors">
+          <i class="fas fa-ellipsis-vertical text-sm"></i>
+        </button>
+      </div>
+      <!-- @END_COMPONENT: ChatHeader -->
+
+      <!-- @COMPONENT: ChatMessages [Message history display] -->
+      <div class="flex-1 overflow-y-auto scrollbar-hide bg-muted/30 p-4 space-y-4" id="chat-messages">
+        
+        <!-- Welcome Message -->
+        <div class="flex justify-start">
+          <div class="max-w-[80%] bg-card border border-border rounded-2xl rounded-bl-md p-3 shadow-sm message-enter">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                <i class="fas fa-robot text-primary text-xs"></i>
+              </div>
+              <span class="text-xs text-muted-foreground font-medium" data-mock="true">Licant Bot</span>
+            </div>
+            <p class="text-sm text-foreground" data-mock="true">¡Hola! Soy Licant, tu asistente virtual. ¿En qué puedo ayudarte hoy?</p>
+            <span class="text-xs text-muted-foreground mt-1 block" data-mock="true">12:34 PM</span>
+          </div>
+        </div>
+
+        <!-- Example User Message -->
+        <div class="flex justify-end" data-mock="true">
+          <div class="max-w-[80%] chat-gradient text-primary-foreground rounded-2xl rounded-br-md p-3 shadow-sm message-enter">
+            <p class="text-sm">Hola, necesito información sobre sus servicios</p>
+            <div class="flex items-center justify-end gap-1 mt-1">
+              <span class="text-xs text-primary-foreground/70">12:35 PM</span>
+              <i class="fas fa-check-double text-xs text-green-300"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Example Bot Response -->
+        <div class="flex justify-start" data-mock="true">
+          <div class="max-w-[80%] bg-card border border-border rounded-2xl rounded-bl-md p-3 shadow-sm message-enter">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                <i class="fas fa-robot text-primary text-xs"></i>
+              </div>
+              <span class="text-xs text-muted-foreground font-medium">Licant Bot</span>
+            </div>
+            <p class="text-sm text-foreground">Por supuesto, estaré encantado de ayudarte. Ofrecemos una amplia gama de servicios digitales incluyendo desarrollo web, consultoría tecnológica y soluciones personalizadas. ¿Hay algún servicio específico que te interese?</p>
+            <span class="text-xs text-muted-foreground mt-1 block">12:35 PM</span>
+          </div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div class="typing-indicator" id="typing-indicator">
+          <div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+            <i class="fas fa-robot text-primary text-xs"></i>
+          </div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <span class="ml-2 text-xs text-muted-foreground">escribiendo...</span>
+        </div>
+      </div>
+      <!-- @END_COMPONENT: ChatMessages -->
+
+      <!-- @COMPONENT: ChatInput [Message input form] -->
+      <div class="border-t border-border bg-card p-4">
+        <form class="flex items-end gap-3" id="chat-form" data-event="submit:handleChatSubmit">
+          <div class="flex-1">
+            <div class="relative">
+              <input 
+                type="text" 
+                id="chat-input"
+                placeholder="Escribe tu mensaje..." 
+                class="w-full bg-background border border-border rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent resize-none transition-all"
+                autocomplete="off"
+                data-implementation="Should validate message before sending"
+              />
+              <button 
+                type="button" 
+                class="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 bg-muted hover:bg-muted/80 rounded-lg flex items-center justify-center transition-colors"
+                title="Adjuntar archivo"
+              >
+                <i class="fas fa-paperclip text-muted-foreground text-sm"></i>
+              </button>
+            </div>
+          </div>
+          <button 
+            type="submit" 
+            class="w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl flex items-center justify-center transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
+            id="send-button"
+            data-implementation="Should validate form before submission"
+          >
+            <i class="fas fa-paper-plane text-sm"></i>
+          </button>
+        </form>
+        
+        <!-- Status Bar -->
+        <div class="flex items-center justify-between mt-2 px-1">
+          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <span data-mock="true">Conectado al servidor</span>
+          </div>
+          <div class="text-xs text-muted-foreground" data-mock="true">
+            Powered by Dialogflow
+          </div>
+        </div>
+      </div>
+      <!-- @END_COMPONENT: ChatInput -->
+
+    </div>
+  </div>
+  <!-- @END_COMPONENT: ChatApplication -->
+
+  <!-- @COMPONENT: LoadingOverlay [Loading state for API calls] -->
+  <div class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50" id="loading-overlay">
+    <div class="bg-card rounded-lg p-6 flex items-center gap-3">
+      <div class="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full"></div>
+      <span class="text-sm text-foreground">Conectando...</span>
+    </div>
+  </div>
+  <!-- @END_COMPONENT: LoadingOverlay -->
+
+  <!-- Error Toast -->
+  <div class="hidden fixed top-4 right-4 bg-destructive text-destructive-foreground px-4 py-3 rounded-lg shadow-lg z-50" id="error-toast">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-exclamation-triangle"></i>
+      <span id="error-message">Error de conexión</span>
+      <button onclick="this.parentElement.parentElement.classList.add('hidden')" class="ml-2">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // @STATE: isConnected:boolean = true
+    // @STATE: isTyping:boolean = false
+    // @STATE: messages:Array = []
+    
+    (function() {
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("chat-input");
+      const messages = document.getElementById("chat-messages");
+      const sendButton = document.getElementById("send-button");
+      const typingIndicator = document.getElementById("typing-indicator");
+      const loadingOverlay = document.getElementById("loading-overlay");
+      const errorToast = document.getElementById("error-toast");
+      const errorMessage = document.getElementById("error-message");
+
+      // @FUNCTIONALITY: Form submission handler
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const message = input.value.trim();
+        if (!message) return;
+
+        // Disable send button and clear input
+        sendButton.disabled = true;
+        const originalIcon = sendButton.innerHTML;
+        sendButton.innerHTML = '<i class="fas fa-spinner fa-spin text-sm"></i>';
+        
+        // Add user message
+        addMessage(message, 'user');
+        input.value = "";
+        
+        // Show typing indicator
+        showTypingIndicator();
+
+        try {
+          // TODO: Implement API call to /send endpoint
+          const response = await fetch("/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message }),
+          });
+
+          if (!response.ok) {
+            throw new Error('Error en la respuesta del servidor');
+          }
+
+          const data = await response.json();
+          
+          // Simulate typing delay for better UX
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
+          hideTypingIndicator();
+          addMessage(data.reply, 'bot');
+
+        } catch (error) {
+          console.error("❌ Error al enviar mensaje:", error);
+          hideTypingIndicator();
+          showError("Error al conectar con el bot. Inténtalo de nuevo.");
+        } finally {
+          // Re-enable send button
+          sendButton.disabled = false;
+          sendButton.innerHTML = originalIcon;
+        }
+      });
+
+      // @FUNCTIONALITY: Add message to chat
+      function addMessage(text, sender) {
+        const messageDiv = document.createElement("div");
+        messageDiv.classList.add("flex", "message-enter");
+        
+        if (sender === 'user') {
+          messageDiv.classList.add("justify-end");
+          messageDiv.innerHTML = `
+            <div class="max-w-[80%] chat-gradient text-primary-foreground rounded-2xl rounded-br-md p-3 shadow-sm">
+              <p class="text-sm">${escapeHtml(text)}</p>
+              <div class="flex items-center justify-end gap-1 mt-1">
+                <span class="text-xs text-primary-foreground/70">${getCurrentTime()}</span>
+                <i class="fas fa-check-double text-xs text-green-300"></i>
+              </div>
+            </div>
+          `;
+        } else {
+          messageDiv.classList.add("justify-start");
+          messageDiv.innerHTML = `
+            <div class="max-w-[80%] bg-card border border-border rounded-2xl rounded-bl-md p-3 shadow-sm">
+              <div class="flex items-center gap-2 mb-1">
+                <div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                  <i class="fas fa-robot text-primary text-xs"></i>
+                </div>
+                <span class="text-xs text-muted-foreground font-medium">Licant Bot</span>
+              </div>
+              <p class="text-sm text-foreground">${escapeHtml(text)}</p>
+              <span class="text-xs text-muted-foreground mt-1 block">${getCurrentTime()}</span>
+            </div>
+          `;
+        }
+        
+        messages.appendChild(messageDiv);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      // @FUNCTIONALITY: Show typing indicator
+      function showTypingIndicator() {
+        typingIndicator.classList.add("active");
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      // @FUNCTIONALITY: Hide typing indicator
+      function hideTypingIndicator() {
+        typingIndicator.classList.remove("active");
+      }
+
+      // @FUNCTIONALITY: Show error message
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorToast.classList.remove("hidden");
+        setTimeout(() => {
+          errorToast.classList.add("hidden");
+        }, 5000);
+      }
+
+      // @FUNCTIONALITY: Utility functions
+      function getCurrentTime() {
+        return new Date().toLocaleTimeString("es-ES", { 
+          hour: "2-digit", 
+          minute: "2-digit" 
+        });
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // @FUNCTIONALITY: Auto-focus input
+      input.focus();
+
+      // @FUNCTIONALITY: Enter key handling
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          form.dispatchEvent(new Event("submit"));
+        }
+      });
+
+      // @FUNCTIONALITY: Auto-resize text area (if converted to textarea)
+      input.addEventListener("input", function() {
+        // TODO: Implement auto-resize if input is converted to textarea
+      });
+
+    })();
+  </script>
+</body>
+</html>
